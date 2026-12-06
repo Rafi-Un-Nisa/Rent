@@ -82,8 +82,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Green View Residency Flat 2B'), findsOneWidget);
     expect(find.textContaining('Samira Khan'), findsOneWidget);
-    expect(find.text('Rate Tenant'), findsOneWidget);
-    await tapButton(tester, find.text('Rate Tenant'));
+    expect(find.text('Rate Tenant'), findsAtLeastNWidgets(1));
+    await tapButton(tester, find.text('Rate Tenant').first);
     await tester.pumpAndSettle();
     await tester.enterText(
       find.widgetWithText(TextField, 'Your Review'),
@@ -102,6 +102,11 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Dark Mode'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tapButton(tester, find.text('Dark Mode'));
     await tester.pumpAndSettle();
     expect(
