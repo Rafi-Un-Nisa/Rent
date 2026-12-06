@@ -58,6 +58,11 @@ class OwnerLeasesNotifier extends AsyncNotifier<OwnerLeasesWorkspace> {
         validateDistinctParties(ownerId: ownerId, tenantId: app.tenantId);
     if (partyError != null) return partyError;
 
+    // NEW UPDATE (Mini Phase 2.1 Single Active Lease Safeguard)
+    if (!app.canActivateNow) {
+      return 'Cannot approve yet: ${app.tenantName} is on an active lease until ${app.currentLeaseEndLabel ?? 'end date'} and has not submitted 2-month vacate notice.';
+    }
+
     final updatedApps = [
       for (final a in current.applications)
         if (a.id == applicationId)
@@ -146,6 +151,19 @@ class OwnerLeasesNotifier extends AsyncNotifier<OwnerLeasesWorkspace> {
       applications: [
         for (final a in current.applications)
           if (a.id == applicationId) a.copyWith(nidReviewed: true) else a,
+      ],
+    );
+    _overrides[email] = updated;
+    state = AsyncData(updated);
+  }
+
+  Future<void> addTemplate(OwnerLeaseTemplate template) async {
+    final email = ref.read(_ownerEmailProvider);
+    final current = state.valueOrNull ?? await future;
+    final updated = current.copyWith(
+      templates: [
+        template,
+        ...current.templates.where((t) => t.id != template.id),
       ],
     );
     _overrides[email] = updated;

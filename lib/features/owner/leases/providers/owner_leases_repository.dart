@@ -73,6 +73,10 @@ class MockOwnerLeasesRepository implements OwnerLeasesRepository {
           negotiationNote: 'Would it be possible to agree on ৳ 28,000/mo for a 24-month stay?',
           submittedAtLabel: 'Today, 11:20 AM',
           status: OwnerApplicationStatus.negotiating,
+          requestedMoveInMonth: 'February 2027',
+          hasCurrentActiveLease: true,
+          currentLeaseEndLabel: '31 Jan 2027',
+          vacateNoticeSubmitted: true,
         ),
         OwnerApplicationItem(
           id: 'oapp-2',
@@ -90,6 +94,10 @@ class MockOwnerLeasesRepository implements OwnerLeasesRepository {
           monthlyRent: 30000,
           submittedAtLabel: 'Yesterday',
           status: OwnerApplicationStatus.pending,
+          requestedMoveInMonth: 'Immediate',
+          hasCurrentActiveLease: true,
+          currentLeaseEndLabel: '30 Jun 2027',
+          vacateNoticeSubmitted: false,
         ),
       ],
       templates: const [

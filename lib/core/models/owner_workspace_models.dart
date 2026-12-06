@@ -104,6 +104,11 @@ class OwnerApplicationItem {
   final String? negotiationNote;
   final String submittedAtLabel;
   final OwnerApplicationStatus status;
+  // NEW UPDATE (Mini Phase 2.1 Advance Move-In & Single Active Lease Rule)
+  final String requestedMoveInMonth;
+  final bool hasCurrentActiveLease;
+  final String? currentLeaseEndLabel;
+  final bool vacateNoticeSubmitted;
 
   const OwnerApplicationItem({
     required this.id,
@@ -123,7 +128,13 @@ class OwnerApplicationItem {
     this.negotiationNote,
     required this.submittedAtLabel,
     required this.status,
+    this.requestedMoveInMonth = 'Immediate',
+    this.hasCurrentActiveLease = false,
+    this.currentLeaseEndLabel,
+    this.vacateNoticeSubmitted = false,
   });
+
+  bool get canActivateNow => !hasCurrentActiveLease || vacateNoticeSubmitted;
 
   OwnerApplicationItem copyWith({
     bool? nidReviewed,
@@ -150,6 +161,10 @@ class OwnerApplicationItem {
         negotiationNote: negotiationNote ?? this.negotiationNote,
         submittedAtLabel: submittedAtLabel,
         status: status ?? this.status,
+        requestedMoveInMonth: requestedMoveInMonth,
+        hasCurrentActiveLease: hasCurrentActiveLease,
+        currentLeaseEndLabel: currentLeaseEndLabel,
+        vacateNoticeSubmitted: vacateNoticeSubmitted,
       );
 }
 

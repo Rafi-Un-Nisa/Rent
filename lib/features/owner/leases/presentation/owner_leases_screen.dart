@@ -11,6 +11,8 @@ import '../../../../core/widgets/error_view.dart';
 import '../../../../core/widgets/loading_view.dart';
 import '../../../ratings/presentation/rate_user_sheet.dart';
 import '../../../ratings/providers/ratings_providers.dart';
+import '../../tenant_search/presentation/owner_tenant_profile_screen.dart';
+import '../../tenant_search/providers/tenant_search_providers.dart';
 import '../../widgets/owner_app_bar.dart';
 import '../providers/owner_leases_providers.dart';
 import 'owner_lease_detail_screen.dart';
@@ -295,35 +297,20 @@ class _ApplicationsTab extends ConsumerWidget {
     required this.scheme,
   });
 
-  Future<void> _reviewNid(
+  Future<void> _openTenantProfile(
     BuildContext context,
     WidgetRef ref,
     OwnerApplicationItem app,
   ) async {
-    final mark = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Applicant NID • ${app.tenantName}'),
-        content: Text(
-          'Masked NID: ${maskNid(app.nidNumber)}\nOccupation: ${app.tenantOccupation}\nRating: ★ ${app.tenantRating}\n\nNote: Live NID photo preview connects in Phase 4.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Close'),
-          ),
-          if (!app.nidReviewed)
-            FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: AppColors.navy),
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Mark NID Reviewed'),
-            ),
-        ],
+    await ref.read(ownerLeasesProvider.notifier).markNidReviewed(app.id);
+    if (!context.mounted) return;
+    final profile = resolveTenantProfileFromApplication(app);
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => OwnerTenantProfileScreen(tenant: profile),
       ),
     );
-    if (mark == true && context.mounted) {
-      await ref.read(ownerLeasesProvider.notifier).markNidReviewed(app.id);
-    }
   }
 
   Future<void> _confirmDecision(
@@ -332,13 +319,34 @@ class _ApplicationsTab extends ConsumerWidget {
     OwnerApplicationItem app,
     bool approve,
   ) async {
+    // NEW UPDATE (Mini Phase 2.1 One Active Lease Rule Safeguard)
+    if (approve && !app.canActivateNow) {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Tenant Has Another Active Lease'),
+          content: Text(
+            '${app.tenantName} currently has an active lease ending ${app.currentLeaseEndLabel ?? 'later'} and has not submitted their 2-month vacate notice yet.\n\nA tenant can hold only one active lease at a time. Ask them to submit vacate notice first or request an advance move-in date.',
+          ),
+          actions: [
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: AppColors.navy),
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Understood'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(approve ? 'Approve Application?' : 'Reject Application?'),
         content: Text(
           approve
-              ? 'Approve ${app.tenantName} for ${app.propertyTitle} (${app.unitLabel}) and create an active lease? Any negotiated terms apply to this tenant only; the unit template stays unchanged.'
+              ? 'Approve ${app.tenantName} for ${app.propertyTitle} (${app.unitLabel}) starting ${app.requestedMoveInMonth}? Any negotiated terms apply to this tenant only; the unit template stays unchanged.'
               : 'Reject ${app.tenantName}\'s application for ${app.propertyTitle} (${app.unitLabel})?',
         ),
         actions: [
@@ -465,12 +473,38 @@ class _ApplicationsTab extends ConsumerWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Submitted ${app.submittedAtLabel}',
+                      'Move-in: ${app.requestedMoveInMonth} • Submitted ${app.submittedAtLabel}',
                       style: TextStyle(
                         color: scheme.onSurfaceVariant,
                         fontSize: 12,
                       ),
                     ),
+                    if (app.hasCurrentActiveLease) ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: (app.vacateNoticeSubmitted
+                                  ? AppColors.greenAccent
+                                  : Colors.orange)
+                              .withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          app.vacateNoticeSubmitted
+                              ? 'Active Lease (Ends ${app.currentLeaseEndLabel}) • 2-Month Vacate Notice Submitted ✓ — Eligible for ${app.requestedMoveInMonth}'
+                              : 'On Active Lease (Ends ${app.currentLeaseEndLabel}) • No Vacate Notice Yet — Cannot activate until notice is submitted',
+                          style: TextStyle(
+                            color: app.vacateNoticeSubmitted
+                                ? AppColors.greenAccent
+                                : Colors.orange.shade800,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
                     if (app.negotiationNote != null &&
                         app.negotiationNote!.isNotEmpty) ...[
                       const SizedBox(height: 8),
@@ -493,16 +527,13 @@ class _ApplicationsTab extends ConsumerWidget {
                       runSpacing: 8,
                       children: [
                         OutlinedButton.icon(
-                          onPressed: () => _reviewNid(context, ref, app),
-                          icon: Icon(
-                            app.nidReviewed
-                                ? Icons.verified_user_outlined
-                                : Icons.badge_outlined,
+                          onPressed: () =>
+                              _openTenantProfile(context, ref, app),
+                          icon: const Icon(
+                            Icons.person_search_outlined,
                             size: 16,
                           ),
-                          label: Text(
-                            app.nidReviewed ? 'NID Reviewed' : 'Review NID',
-                          ),
+                          label: const Text('View Tenant Profile'),
                         ),
                         if (app.status == OwnerApplicationStatus.pending ||
                             app.status == OwnerApplicationStatus.negotiating)

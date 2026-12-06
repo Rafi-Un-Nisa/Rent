@@ -123,3 +123,26 @@ final ownerTenantNidLookupProvider =
   }
   return null;
 });
+
+// NEW UPDATE (Mini Phase 2.1 Clickable Tenant Profile Without Typing NID)
+TenantSearchResult resolveTenantProfileFromApplication(
+  OwnerApplicationItem app,
+) {
+  for (final t in _demoTenants) {
+    if (t.id == app.tenantId || t.nidNumber == app.nidNumber) {
+      return t;
+    }
+  }
+  return TenantSearchResult(
+    id: app.tenantId,
+    fullName: app.tenantName,
+    nidNumber: app.nidNumber,
+    occupation: app.tenantOccupation,
+    area: 'Dhaka',
+    trustScore: 90,
+    avgRating: app.tenantRating,
+    completedLeases: 0,
+    endorsementSummary:
+        'Verified Rentley applicant. No completed tenancy history yet.',
+  );
+}

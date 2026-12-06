@@ -204,6 +204,25 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Emerald Park • Flat 4D'), findsOneWidget);
+
+    // Verify new property auto-generated an editable template under Leases -> Templates
+    await tapButton(
+      tester,
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Leases'),
+      ),
+    );
+    await tester.pumpAndSettle(const Duration(seconds: 1));
+    await tapButton(tester, find.text('Templates (3)'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Emerald Park Flat 4D'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Emerald Park Flat 4D'), findsOneWidget);
+    expect(find.text('Edit Template'), findsNWidgets(2));
   });
 
   testWidgets(
@@ -265,7 +284,7 @@ void main() {
     expect(find.text('Lease template updated.'), findsOneWidget);
     expect(find.textContaining('Service: ৳ 3,000'), findsOneWidget);
 
-    // Switch to Requests (Applications) tab -> Approve Farhan Ahmed (locks Flat 1C template too)
+    // Switch to Requests (Applications) tab -> check clickable Tenant Profile & One Active Lease Rule
     await tester.scrollUntilVisible(
       find.text('Requests (2)'),
       -300,
@@ -274,7 +293,43 @@ void main() {
     await tapButton(tester, find.text('Requests (2)'));
     await tester.pumpAndSettle();
     expect(find.text('Farhan Ahmed • Financial Analyst • ★ 4.9'), findsOneWidget);
+    expect(find.textContaining('Move-in: February 2027'), findsOneWidget);
+    expect(find.textContaining('Vacate Notice Submitted'), findsOneWidget);
 
+    // Clickable Tenant Profile directly from request without typing NID
+    await tapButton(tester, find.text('View Tenant Profile').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Tenant Trust Profile'), findsOneWidget);
+    expect(find.text('Farhan Ahmed'), findsOneWidget);
+    expect(find.textContaining('1995•••••••0123'), findsOneWidget);
+    expect(find.textContaining('Trust Score 95/100'), findsOneWidget);
+    await tapButton(tester, find.byIcon(Icons.arrow_back));
+    await tester.pumpAndSettle();
+
+    // Safeguard: Tania Sultana has an active lease without vacate notice -> block immediate approval
+    await tester.scrollUntilVisible(
+      find.text('Tania Sultana • Banker • ★ 4.8'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.textContaining('No Vacate Notice'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Approve').last,
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tapButton(tester, find.text('Approve').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Tenant Has Another Active Lease'), findsOneWidget);
+    await tapButton(tester, find.text('Understood'));
+    await tester.pumpAndSettle();
+
+    // Approve Farhan Ahmed (vacate notice submitted -> locks Flat 1C template too)
+    await tester.scrollUntilVisible(
+      find.text('Farhan Ahmed • Financial Analyst • ★ 4.9'),
+      -300,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tapButton(tester, find.text('Approve').first);
     await tester.pumpAndSettle();
     await tapButton(
