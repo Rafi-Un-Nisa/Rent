@@ -91,6 +91,7 @@ class PropertyDetailScreen extends ConsumerWidget {
       bottomNavigationBar: state.maybeWhen(
         data: (detail) => _BottomApplyBar(
           rentLabel: '${_taka(detail.monthlyRent)} /mo',
+          isOccupied: detail.isOccupied,
           onApply: () {
             ref.read(activeLeaseTargetProvider.notifier).state = (
               propertyId: detail.id,
@@ -120,6 +121,36 @@ class PropertyDetailScreen extends ConsumerWidget {
           padding: const EdgeInsets.all(16),
           children: [
             _PhotoSection(photoCount: detail.photoCount),
+            if (detail.isOccupied) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.orange.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: Colors.orange.withValues(alpha: 0.4),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.lock_clock_outlined,
+                        color: Colors.orange.shade800),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        '${detail.contractInfo.isNotEmpty ? detail.contractInfo : 'On Contract'} — This property already has an active lease. Applications are disabled until it becomes vacant.',
+                        style: TextStyle(
+                          color: Colors.orange.shade900,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 16),
             _HeaderSection(detail: detail, taka: _taka),
             const SizedBox(height: 24),
@@ -140,7 +171,7 @@ class PropertyDetailScreen extends ConsumerWidget {
                   propertyTitle: detail.title,
                   zoneLabel: detail.address,
                   landlordName: detail.landlord.name,
-                  ownerId: 'owner-rafiq',
+                  ownerId: detail.ownerId,
                   monthlyRent: detail.monthlyRent.round(),
                   securityDeposit: detail.advanceDeposit.round(),
                 );
@@ -683,9 +714,13 @@ class _LedgerSection extends StatelessWidget {
                 backgroundColor: AppColors.navy,
                 padding: const EdgeInsets.symmetric(vertical: 14),
               ),
-              onPressed: onReviewLease,
-              icon: const Icon(Icons.description_outlined),
-              label: const Text('Review & Sign Lease'),
+              onPressed: detail.isOccupied ? null : onReviewLease,
+              icon: Icon(detail.isOccupied
+                  ? Icons.lock_outline
+                  : Icons.description_outlined),
+              label: Text(detail.isOccupied
+                  ? 'Currently On Contract'
+                  : 'Review & Sign Lease'),
             ),
           ),
         ],
@@ -762,9 +797,14 @@ class _AmenitiesSection extends StatelessWidget {
 
 class _BottomApplyBar extends StatelessWidget {
   final String rentLabel;
+  final bool isOccupied;
   // NEW UPDATE (Feedback #3 - Per-property Lease Review Target)
   final VoidCallback onApply;
-  const _BottomApplyBar({required this.rentLabel, required this.onApply});
+  const _BottomApplyBar({
+    required this.rentLabel,
+    this.isOccupied = false,
+    required this.onApply,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -815,10 +855,13 @@ class _BottomApplyBar extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(
                       horizontal: 12, vertical: 14),
                 ),
-                onPressed: onApply,
-                icon: const Icon(Icons.badge_outlined, size: 18),
-                label: const Text(
-                  'Apply with Verified NID',
+                onPressed: isOccupied ? null : onApply,
+                icon: Icon(
+                  isOccupied ? Icons.lock_outline : Icons.badge_outlined,
+                  size: 18,
+                ),
+                label: Text(
+                  isOccupied ? 'On Contract' : 'Apply with Verified NID',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
