@@ -10,6 +10,7 @@ import '../../../../core/widgets/error_view.dart';
 import '../../../../core/widgets/loading_view.dart';
 import '../../../../core/widgets/responsive.dart';
 // NEW UPDATE (Feedback #3 - Per-property Lease Review Target)
+import '../../history/providers/tenant_history_providers.dart';
 import '../../lease_review/providers/lease_review_providers.dart';
 import '../providers/property_detail_providers.dart';
 
@@ -38,6 +39,9 @@ class PropertyDetailScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(propertyDetailProvider(propertyId));
+    final activeLeasePropertyId =
+        ref.watch(tenantHistoryProvider).valueOrNull?.activeLease?.propertyId ??
+            '';
 
     // UPDATED SECTION (Dark Mode Support)
     final scheme = Theme.of(context).colorScheme;
@@ -89,26 +93,31 @@ class PropertyDetailScreen extends ConsumerWidget {
         ],
       ),
       bottomNavigationBar: state.maybeWhen(
-        data: (detail) => _BottomApplyBar(
-          rentLabel: '${_taka(detail.monthlyRent)} /mo',
-          isOccupied: detail.isOccupied,
-          onApply: () {
-            ref.read(activeLeaseTargetProvider.notifier).state = (
-              propertyId: detail.id,
-              propertyTitle: detail.title,
-              zoneLabel: detail.address,
-              landlordName: detail.landlord.name,
-              // UPDATED SECTION (Mini Phase 3.2 - Pass Real Owner ID to Lease Review)
-              ownerId: detail.ownerId,
-              monthlyRent: detail.monthlyRent.round(),
-              securityDeposit: detail.advanceDeposit.round(),
-            );
-            ref.read(negotiationStatusProvider.notifier).state =
-                NegotiationStatus.none;
-            ref.read(negotiationRequestProvider.notifier).state = null;
-            context.go(AppRoutes.leaseReview);
-          },
-        ),
+        data: (detail) {
+          final isMyActiveLease = activeLeasePropertyId.isNotEmpty &&
+              activeLeasePropertyId == detail.id;
+          return _BottomApplyBar(
+            rentLabel: '${_taka(detail.monthlyRent)} /mo',
+            isOccupied: detail.isOccupied,
+            isMyActiveLease: isMyActiveLease,
+            onApply: () {
+              ref.read(activeLeaseTargetProvider.notifier).state = (
+                propertyId: detail.id,
+                propertyTitle: detail.title,
+                zoneLabel: detail.address,
+                landlordName: detail.landlord.name,
+                // UPDATED SECTION (Mini Phase 3.2 - Pass Real Owner ID to Lease Review)
+                ownerId: detail.ownerId,
+                monthlyRent: detail.monthlyRent.round(),
+                securityDeposit: detail.advanceDeposit.round(),
+              );
+              ref.read(negotiationStatusProvider.notifier).state =
+                  NegotiationStatus.none;
+              ref.read(negotiationRequestProvider.notifier).state = null;
+              context.go(AppRoutes.leaseReview);
+            },
+          );
+        },
         orElse: () => const SizedBox.shrink(),
       ),
       body: state.when(
@@ -117,78 +126,115 @@ class PropertyDetailScreen extends ConsumerWidget {
           message: err.toString(),
           onRetry: () => ref.invalidate(propertyDetailProvider(propertyId)),
         ),
-        data: (detail) => ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            _PhotoSection(photoCount: detail.photoCount),
-            if (detail.isOccupied) ...[
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.orange.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: Colors.orange.withValues(alpha: 0.4),
+        data: (detail) {
+          final isMyActiveLease = activeLeasePropertyId.isNotEmpty &&
+              activeLeasePropertyId == detail.id;
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              _PhotoSection(photoCount: detail.photoCount),
+              if (isMyActiveLease) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppColors.navy.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: AppColors.navy.withValues(alpha: 0.25),
+                    ),
                   ),
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.lock_clock_outlined,
-                        color: Colors.orange.shade800),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        '${detail.contractInfo.isNotEmpty ? detail.contractInfo : 'On Contract'} — This property already has an active lease. Applications are disabled until it becomes vacant.',
-                        style: TextStyle(
-                          color: Colors.orange.shade900,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
+                  child: const Row(
+                    children: [
+                      Icon(Icons.verified_outlined, color: AppColors.navy),
+                      SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'On Your Active Lease — You are currently residing in this property under an active lease.',
+                          style: TextStyle(
+                            color: AppColors.navy,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
+              ] else if (detail.isOccupied) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.orange.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: Colors.orange.withValues(alpha: 0.4),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.lock_clock_outlined,
+                          color: Colors.orange.shade800),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          '${detail.contractInfo.isNotEmpty ? detail.contractInfo : 'On Contract'} — This property already has an active lease. Applications are disabled until it becomes vacant.',
+                          style: TextStyle(
+                            color: Colors.orange.shade900,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 16),
+              _HeaderSection(
+                detail: detail,
+                taka: _taka,
+                isMyActiveLease: isMyActiveLease,
               ),
+              const SizedBox(height: 24),
+              _SpecsSection(
+                specs: detail.specs,
+                iconFor: _specIcon,
+                wide: Responsive.isWide(context),
+              ),
+              const SizedBox(height: 16),
+              _LandlordSection(landlord: detail.landlord),
+              const SizedBox(height: 16),
+              _LedgerSection(
+                detail: detail,
+                taka: _taka,
+                isMyActiveLease: isMyActiveLease,
+                onReviewLease: () {
+                  ref.read(activeLeaseTargetProvider.notifier).state = (
+                    propertyId: detail.id,
+                    propertyTitle: detail.title,
+                    zoneLabel: detail.address,
+                    landlordName: detail.landlord.name,
+                    ownerId: detail.ownerId,
+                    monthlyRent: detail.monthlyRent.round(),
+                    securityDeposit: detail.advanceDeposit.round(),
+                  );
+                  ref.read(negotiationStatusProvider.notifier).state =
+                      NegotiationStatus.none;
+                  ref.read(negotiationRequestProvider.notifier).state = null;
+                  context.go(AppRoutes.leaseReview);
+                },
+              ),
+              const SizedBox(height: 16),
+              _AmenitiesSection(
+                amenities: detail.amenities,
+                iconFor: _amenityIcon,
+              ),
+              const SizedBox(height: 24),
             ],
-            const SizedBox(height: 16),
-            _HeaderSection(detail: detail, taka: _taka),
-            const SizedBox(height: 24),
-            _SpecsSection(
-              specs: detail.specs,
-              iconFor: _specIcon,
-              wide: Responsive.isWide(context),
-            ),
-            const SizedBox(height: 16),
-            _LandlordSection(landlord: detail.landlord),
-            const SizedBox(height: 16),
-            _LedgerSection(
-              detail: detail,
-              taka: _taka,
-              onReviewLease: () {
-                ref.read(activeLeaseTargetProvider.notifier).state = (
-                  propertyId: detail.id,
-                  propertyTitle: detail.title,
-                  zoneLabel: detail.address,
-                  landlordName: detail.landlord.name,
-                  ownerId: detail.ownerId,
-                  monthlyRent: detail.monthlyRent.round(),
-                  securityDeposit: detail.advanceDeposit.round(),
-                );
-                ref.read(negotiationStatusProvider.notifier).state =
-                    NegotiationStatus.none;
-                ref.read(negotiationRequestProvider.notifier).state = null;
-                context.go(AppRoutes.leaseReview);
-              },
-            ),
-            const SizedBox(height: 16),
-            _AmenitiesSection(
-              amenities: detail.amenities,
-              iconFor: _amenityIcon,
-            ),
-            const SizedBox(height: 24),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
@@ -292,7 +338,12 @@ class _PhotoSectionState extends State<_PhotoSection> {
 class _HeaderSection extends StatelessWidget {
   final PropertyDetail detail;
   final String Function(num) taka;
-  const _HeaderSection({required this.detail, required this.taka});
+  final bool isMyActiveLease;
+  const _HeaderSection({
+    required this.detail,
+    required this.taka,
+    this.isMyActiveLease = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -321,7 +372,47 @@ class _HeaderSection extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            if (detail.moveInReady)
+            if (isMyActiveLease)
+              Flexible(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: AppColors.navy.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Text(
+                    '● On Your Active Lease',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        color: AppColors.navy,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13),
+                  ),
+                ),
+              )
+            else if (detail.isOccupied)
+              Flexible(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: Colors.orange.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    '● On Contract',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        color: Colors.orange.shade800,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13),
+                  ),
+                ),
+              )
+            else if (detail.moveInReady)
               Flexible(
                 child: Container(
                   padding: const EdgeInsets.symmetric(
@@ -627,11 +718,13 @@ class _LandlordSection extends StatelessWidget {
 class _LedgerSection extends StatelessWidget {
   final PropertyDetail detail;
   final String Function(num) taka;
+  final bool isMyActiveLease;
   // NEW UPDATE (Feedback #3 - Per-property Lease Review Target)
   final VoidCallback onReviewLease;
   const _LedgerSection({
     required this.detail,
     required this.taka,
+    this.isMyActiveLease = false,
     required this.onReviewLease,
   });
 
@@ -714,13 +807,19 @@ class _LedgerSection extends StatelessWidget {
                 backgroundColor: AppColors.navy,
                 padding: const EdgeInsets.symmetric(vertical: 14),
               ),
-              onPressed: detail.isOccupied ? null : onReviewLease,
-              icon: Icon(detail.isOccupied
-                  ? Icons.lock_outline
-                  : Icons.description_outlined),
-              label: Text(detail.isOccupied
-                  ? 'Currently On Contract'
-                  : 'Review & Sign Lease'),
+              onPressed: (isMyActiveLease || detail.isOccupied)
+                  ? null
+                  : onReviewLease,
+              icon: Icon(isMyActiveLease
+                  ? Icons.verified_outlined
+                  : detail.isOccupied
+                      ? Icons.lock_outline
+                      : Icons.description_outlined),
+              label: Text(isMyActiveLease
+                  ? 'On Your Active Lease'
+                  : detail.isOccupied
+                      ? 'Currently On Contract'
+                      : 'Review & Sign Lease'),
             ),
           ),
         ],
@@ -798,11 +897,13 @@ class _AmenitiesSection extends StatelessWidget {
 class _BottomApplyBar extends StatelessWidget {
   final String rentLabel;
   final bool isOccupied;
+  final bool isMyActiveLease;
   // NEW UPDATE (Feedback #3 - Per-property Lease Review Target)
   final VoidCallback onApply;
   const _BottomApplyBar({
     required this.rentLabel,
     this.isOccupied = false,
+    this.isMyActiveLease = false,
     required this.onApply,
   });
 
@@ -855,13 +956,21 @@ class _BottomApplyBar extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(
                       horizontal: 12, vertical: 14),
                 ),
-                onPressed: isOccupied ? null : onApply,
+                onPressed: (isMyActiveLease || isOccupied) ? null : onApply,
                 icon: Icon(
-                  isOccupied ? Icons.lock_outline : Icons.badge_outlined,
+                  isMyActiveLease
+                      ? Icons.verified_outlined
+                      : isOccupied
+                          ? Icons.lock_outline
+                          : Icons.badge_outlined,
                   size: 18,
                 ),
                 label: Text(
-                  isOccupied ? 'On Contract' : 'Apply with Verified NID',
+                  isMyActiveLease
+                      ? 'On Your Active Lease'
+                      : isOccupied
+                          ? 'On Contract'
+                          : 'Apply with Verified NID',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),

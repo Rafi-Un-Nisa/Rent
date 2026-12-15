@@ -9,6 +9,7 @@ import '../../../../core/models/owner_models.dart';
 import '../../../../core/theme/colors.dart';
 import '../../../../core/widgets/error_view.dart';
 import '../../../../core/widgets/loading_view.dart';
+import '../../history/providers/tenant_history_providers.dart';
 import '../providers/browse_providers.dart';
 
 class BrowsePropertiesScreen extends ConsumerStatefulWidget {
@@ -500,7 +501,14 @@ class _PropertyCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final favorites = ref.watch(browseFavoritesProvider);
     final isFavorite = favorites.contains(property.id);
-    final (statusLabel, statusColor) = _statusStyle;
+    final activeLeasePropertyId =
+        ref.watch(tenantHistoryProvider).valueOrNull?.activeLease?.propertyId ??
+            '';
+    final isMyActiveLease =
+        activeLeasePropertyId.isNotEmpty && activeLeasePropertyId == property.id;
+    final (statusLabel, statusColor) = isMyActiveLease
+        ? ('● On Your Active Lease', AppColors.navy)
+        : _statusStyle;
 
     return Container(
       decoration: BoxDecoration(
@@ -543,7 +551,9 @@ class _PropertyCard extends ConsumerWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: property.isOccupied ? statusColor : AppColors.navy,
+                      color: (isMyActiveLease || property.isOccupied)
+                          ? statusColor
+                          : AppColors.navy,
                       fontWeight: FontWeight.bold,
                       fontSize: 12,
                     ),
@@ -622,7 +632,19 @@ class _PropertyCard extends ConsumerWidget {
                   style: const TextStyle(
                       color: AppColors.mutedText, fontSize: 13),
                 ),
-                if (property.isOccupied &&
+                if (isMyActiveLease) ...[
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Your Active Lease • Currently residing here',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: AppColors.navy,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ] else if (property.isOccupied &&
                     property.contractInfo.trim().isNotEmpty) ...[
                   const SizedBox(height: 6),
                   Text(
@@ -713,15 +735,18 @@ class _PropertyCard extends ConsumerWidget {
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
                     onPressed: () => context.go(AppRoutes.propertyDetail(property.id)),
-                    child: const Row(
+                    child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Text('View Property & Apply',
+                        Text(
+                            isMyActiveLease
+                                ? 'View Your Active Lease'
+                                : 'View Property & Apply',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 15)),
-                        SizedBox(width: 6),
-                        Icon(Icons.arrow_forward, size: 18),
+                            style: const TextStyle(fontSize: 15)),
+                        const SizedBox(width: 6),
+                        const Icon(Icons.arrow_forward, size: 18),
                       ],
                     ),
                   ),
